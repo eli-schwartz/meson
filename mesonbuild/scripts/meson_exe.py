@@ -6,7 +6,6 @@ from __future__ import annotations
 import os
 import sys
 import argparse
-import pickle
 import subprocess
 import typing as T
 import locale
@@ -107,6 +106,7 @@ def run(args: T.List[str]) -> int:
         if cmd_args or options.capture or options.feed:
             parser.error('no other arguments can be used with --unpickle')
         with open(options.unpickle, 'rb') as f:
+            import pickle
             exe = pickle.load(f)
             exe.pickled = True
     else:
