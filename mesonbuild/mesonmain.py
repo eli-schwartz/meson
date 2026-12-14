@@ -18,7 +18,6 @@ import argparse
 import typing as T
 
 from .utils.core import MesonException, MesonBugException
-from . import mlog
 
 if T.TYPE_CHECKING:
 
@@ -29,6 +28,7 @@ if T.TYPE_CHECKING:
 
 
 def errorhandler(e: Exception, command: str) -> int:
+    from . import mlog
     import traceback
     if isinstance(e, MesonException):
         mlog.exception(e)
@@ -185,7 +185,7 @@ class CommandLineParser:
             parser = self.parser
             command = None
 
-        from . import mesonlib
+        from . import mesonlib, mlog
         args = mesonlib.unwrap_err(mesonlib.expand_arguments(args), 'Failed to expand arguments')
         options = T.cast('MesonMainCMDOptions', parser.parse_args(args))
 
@@ -225,12 +225,14 @@ def run_script_command(script_name: str, script_args: T.List[str]) -> int:
         func = T.cast('T.Callable[[list[str]], int]',
                       importlib.import_module('mesonbuild.scripts.' + module_name).run)
     except (ModuleNotFoundError, AttributeError) as e:
+        from . import mlog
         mlog.exception(e)
         return 1
 
     try:
         return func(script_args)
     except MesonException as e:
+        from . import mlog
         mlog.error(f'Error in {script_name} helper script:')
         mlog.exception(e)
         return 1
@@ -289,6 +291,7 @@ def run(original_args: T.List[str], mainfile: str) -> int:
 
     # https://github.com/mesonbuild/meson/issues/3653
     if sys.platform == 'cygwin' and os.environ.get('MSYSTEM', '') not in ['MSYS', '']:
+        from . import mlog
         mlog.error('This python3 seems to be msys/python on MSYS2 Windows, but you are in a MinGW environment')
         mlog.error('Please install it via https://packages.msys2.org/base/mingw-w64-python')
         return 2

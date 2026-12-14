@@ -284,7 +284,6 @@ class PlatformAgnosticTests(BasePlatformTests):
             'mesonbuild.utils',
             'mesonbuild.utils.core',
             'mesonbuild.mesonmain',
-            'mesonbuild.mlog',
             'mesonbuild.scripts',
             'mesonbuild.scripts.meson_exe',
             'mesonbuild.scripts.test_loaded_modules'
