@@ -57,7 +57,7 @@ from ..mparser import (
 if T.TYPE_CHECKING:
     from .visitor import AstVisitor
     from ..interpreter import Interpreter
-    from ..interpreterbase import TYPE_var, TYPE_kwargs
+    from ..interpreterbase import ObjectHolder, TYPE_var, TYPE_kwargs
     from ..mparser import (
         AndNode,
         ComparisonNode,
@@ -289,27 +289,34 @@ class AstInterpreter(InterpreterBase):
             buildfilename = os.path.join(subdir, environment.build_filename)
             sys.stderr.write(f'Unable to find build file {buildfilename} --> Skipping\n')
 
-    def inner_method_call(self, iobj: TYPE_ivar, method_name: str, iargs: T.List[TYPE_ivar], nkwargs: TYPE_nkwargs) -> TYPE_ivar:
+    def inner_method_call(self, iobj: TYPE_ivar, method_name: str, iargs: T.List[TYPE_ivar], iargs_noflatten: T.List[TYPE_ivar],nkwargs: TYPE_nkwargs) -> TYPE_ivar:
         for arg in itertools.chain(iargs, nkwargs.values()):
             if isinstance(arg, UnknownValue):
                 return UnknownValue()
 
         args = T.cast('list[TYPE_var]', iargs)
+        args_noflatten = T.cast('list[TYPE_var]', iargs_noflatten)
         kwargs = T.cast('TYPE_kwargs', nkwargs)
+        holder: ObjectHolder
         if isinstance(iobj, str):
-            result = StringHolder(iobj, T.cast('Interpreter', self)).method_call(method_name, args, kwargs)
+            holder = StringHolder(iobj, T.cast('Interpreter', self))
         elif isinstance(iobj, bool):
-            result = BooleanHolder(iobj, T.cast('Interpreter', self)).method_call(method_name, args, kwargs)
+            holder = BooleanHolder(iobj, T.cast('Interpreter', self))
         elif isinstance(iobj, int):
-            result = IntegerHolder(iobj, T.cast('Interpreter', self)).method_call(method_name, args, kwargs)
+            holder = IntegerHolder(iobj, T.cast('Interpreter', self))
         elif isinstance(iobj, list):
             obj = T.cast('list[TYPE_var]', iobj) # assuming ArrayHolder is fine with receiving TYPE_ivars...
-            result = ArrayHolder(obj, T.cast('Interpreter', self)).method_call(method_name, args, kwargs)
+            holder = ArrayHolder(obj, T.cast('Interpreter', self))
         elif isinstance(iobj, dict):
             obj = T.cast('dict[str, TYPE_var]', iobj) # assuming DictHolder is fine with receiving TYPE_ivars...
-            result = DictHolder(obj, T.cast('Interpreter', self)).method_call(method_name, args, kwargs)
+            holder = DictHolder(obj, T.cast('Interpreter', self))
         else:
             return UnknownValue()
+        func = holder.METHODS[method_name]
+        if getattr(func, 'no-args-flattening'):
+            result = holder.method_call(method_name, args, kwargs)
+        else:
+            result = holder.method_call(method_name, args_noflatten, kwargs)
         return T.cast('TYPE_ivar', result)
 
     def method_call(self, node: mparser.MethodNode) -> None:
@@ -321,7 +328,7 @@ class AstInterpreter(InterpreterBase):
         if is_disabled(args, kwargs):
             res = Disabler()
         else:
-            res = self.inner_method_call(obj, method_name, args, kwargs)
+            res = self.inner_method_call(obj, method_name, self.flatten_args(args), args, kwargs)
         self.funcvals[node] = res
 
     def evaluate_fstring(self, node: mparser.StringNode) -> None:
@@ -372,7 +379,7 @@ class AstInterpreter(InterpreterBase):
         if args.incorrect_order():
             raise InvalidArguments('All keyword arguments must be after positional arguments.')
         # TODO: handle expand_default_kwargs
-        return self.flatten_args(args.arguments), kwargs
+        return args.arguments, kwargs
 
     def evaluate_comparison(self, node: ComparisonNode) -> None:
         self.evaluate_statement(node.left)
