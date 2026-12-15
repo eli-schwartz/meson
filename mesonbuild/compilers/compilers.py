@@ -331,6 +331,8 @@ def get_base_compile_args(target: 'BuildTarget', compiler: 'Compiler', env: 'Env
     try:
         if env.coredata.get_option_for_target(target, 'b_coverage'):
             args += compiler.get_coverage_args()
+            if 'cython' in target.compilers:
+                args += target.compilers['cython'].get_transpiled_args(['coverage'])
     except (KeyError, AttributeError):
         pass
     try:
@@ -708,6 +710,9 @@ class Compiler(HoldableObject, metaclass=SimpleABC):
 
     def has_builtin_define(self, define: str) -> bool:
         raise EnvironmentException('%s does not support has_builtin_define.' % self.id)
+
+    def get_transpiled_args(self, options: T.List[str]) -> T.List[str]:
+        return []
 
     def get_always_args(self) -> T.List[str]:
         return []

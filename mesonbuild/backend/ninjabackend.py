@@ -1864,6 +1864,10 @@ class NinjaBackend(backends.Backend):
         optimization = self.get_target_option(target, 'optimization')
         assert isinstance(optimization, str)
         args += cython.get_optimization_args(optimization)
+        coverage = self.get_target_option(target, 'b_coverage')
+        assert isinstance(coverage, bool)
+        if coverage:
+            args += cython.get_coverage_args()
         args += cython.get_option_compile_args(target, target.subproject)
         args += cython.get_option_std_args(target, target.subproject)
         args += self.build.get_global_args(cython, target)

@@ -31,6 +31,14 @@ class CythonCompiler(Compiler):
         # We transpile into C, so we don't need any linker
         return False
 
+    def get_transpiled_args(self, options: T.List[str]) -> T.List[str]:
+        if 'coverage' in options:
+            return ['-DCYTHON_TRACE=1']
+        return []
+
+    def get_coverage_args(self) -> T.List[str]:
+        return ['-X', 'linetrace=True']
+
     def get_always_args(self) -> T.List[str]:
         return ['--fast-fail']
 
